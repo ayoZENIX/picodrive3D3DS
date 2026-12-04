@@ -57,6 +57,8 @@ extern "C" void clearBottomScreen();
 extern "C" int YM2612Write_(unsigned int a, unsigned int v);
 extern int ctr_svchack_successful;
 
+#include "3dstheme.h"
+
 //----------------------------------------------------------------------
 // Settings
 //----------------------------------------------------------------------
@@ -95,6 +97,17 @@ SMenuItem optionsForFont[] = {
     MENU_MAKE_DIALOG_ACTION (0, "Tempesta",               ""),
     MENU_MAKE_DIALOG_ACTION (1, "Ronda",                  ""),
     MENU_MAKE_DIALOG_ACTION (2, "Arial",                  ""),
+    MENU_MAKE_DIALOG_ACTION (3, "Roboto (small)",         ""),
+    MENU_MAKE_DIALOG_ACTION (4, "Roboto Condensed (compact)", ""),
+    MENU_MAKE_LASTITEM  ()
+};
+
+SMenuItem optionsForTheme[] = {
+    MENU_MAKE_DIALOG_ACTION (0, "Classic",                 "Material blue, white background"),
+    MENU_MAKE_DIALOG_ACTION (1, "Night",                   "Dark gray"),
+    MENU_MAKE_DIALOG_ACTION (2, "Solarized Dark",          ""),
+    MENU_MAKE_DIALOG_ACTION (3, "Solarized Light",         ""),
+    MENU_MAKE_DIALOG_ACTION (4, "Material Dark",           "Blue-gray and teal"),
     MENU_MAKE_LASTITEM  ()
 };
 
@@ -218,6 +231,7 @@ SMenuItem optionMenu[] = {
     MENU_MAKE_HEADER1   ("GLOBAL SETTINGS"),
     MENU_MAKE_PICKER    (11000, "  Screen Stretch", "How would you like the final screen to appear?", optionsForStretch, DIALOGCOLOR_CYAN),
     MENU_MAKE_PICKER    (18000, "  Font", "The font used for the user interface.", optionsForFont, DIALOGCOLOR_CYAN),
+    MENU_MAKE_PICKER    (18001, "  Theme", "Colors of the menus.", optionsForTheme, DIALOGCOLOR_CYAN),
     MENU_MAKE_CHECKBOX  (15001, "  Hide text in bottom screen", 0),
     MENU_MAKE_DISABLED  (""),
     MENU_MAKE_CHECKBOX  (12002, "  Automatically save state on exit and load state on start", 0),
@@ -507,6 +521,7 @@ bool impl3dsInitializeCore()
 	
     if (!video3dsInitializeSoftwareRendering(512, 256, GX_TRANSFER_FMT_RGB565))
         return false;
+
     
 	// allocate all necessary vertex lists
 	//
@@ -852,37 +867,55 @@ int currentFrameIndex = 0;
 //---------------------------------------------------------
 // Renders the main screen texture to the frame buffer.
 //---------------------------------------------------------
-void impl3dsRenderDrawTextureToFrameBuffer()
+// Zone de la texture qui contient l'image de jeu (selon le mode vidéo).
+static void impl3dsGetSourceRect(float *tx1, float *ty1, float *tx2, float *ty2)
 {
-	t3dsStartTiming(14, "Draw Texture");	
-
-    gpu3dsUseShader(0);
-    gpu3dsSetRenderTargetToTopFrameBuffer();
-    
-    // 320x224
-    float tx1 = 0, ty1 = 8;         
-    float tx2 = 320, ty2 = 232;
+    *tx1 = 0; *ty1 = 8;
+    *tx2 = 320; *ty2 = 232;
 
     if (((Pico.video.reg[12] & 1) == 0) && !(PicoIn.AHW & PAHW_SMS))
     {
-        tx1 = 32;
-        tx2 = 288;
+        *tx1 = 32;
+        *tx2 = 288;
     }
     if (PicoIn.AHW & PAHW_SMS)
     {
-        // 256x192
-        tx1 += 32; tx2 -= 32;
-        ty1 += 16; ty2 -= 16;
+        *tx1 += 32; *tx2 -= 32;
+        *ty1 += 16; *ty2 -= 16;
     }
+}
+
+// Dessine le fond noir autour de l'image.
+static void impl3dsDrawBackground(int left, int right)
+{
+    gpu3dsSetTextureEnvironmentReplaceColor();
+    if (left == 0 && right == 400)
+    {
+        gpu3dsDrawRectangle(0, 0, 400, 240, 0, 0x000000ff);
+    }
+    else
+    {
+        gpu3dsDrawRectangle(0, 0, left, 240, 0, 0x000000ff);
+        gpu3dsDrawRectangle(right, 0, 400, 240, 0, 0x000000ff);
+    }
+}
+
+void impl3dsRenderDrawTextureToFrameBuffer()
+{
+	t3dsStartTiming(14, "Draw Texture");
+
+    gpu3dsUseShader(0);
+    gpu3dsSetRenderTargetToTopFrameBuffer();
+
+    float tx1, ty1, tx2, ty2;
+    impl3dsGetSourceRect(&tx1, &ty1, &tx2, &ty2);
 
     int bx = (400 - (tx2 - tx1)) / 2;
+
 	switch (settings3DS.ScreenStretch)
 	{
 		case 0:
-            // No stretch
-            gpu3dsSetTextureEnvironmentReplaceColor();
-            gpu3dsDrawRectangle(0, 0, 400, 240, 0, 0x000000ff);
-            //gpu3dsDrawRectangle(328, 0, 400, 240, 0, 0x000000ff);
+            impl3dsDrawBackground(0, 400);
 
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
@@ -890,69 +923,52 @@ void impl3dsRenderDrawTextureToFrameBuffer()
             gpu3dsAddQuadVertexes(bx, 0, 400 - bx, 240, tx1, 0, tx2, 240, 0);
 			break;
 		case 7:
-            // 4:3 NTSC Stretch Width (320x2??)
-            gpu3dsSetTextureEnvironmentReplaceColor();
-            gpu3dsDrawRectangle(0, 0, 40, 240, 0, 0x000000ff);
-            gpu3dsDrawRectangle(360, 0, 400, 240, 0, 0x000000ff);
+            impl3dsDrawBackground(40, 360);
 
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
 			gpu3dsAddQuadVertexes(40, 0, 360, 240, tx1, 0, tx2, 240, 0);
 			break;
 		case 1:
-            // 4:3 NTSC Fit (320x240)
-            gpu3dsSetTextureEnvironmentReplaceColor();
-            gpu3dsDrawRectangle(0, 0, 40, 240, 0, 0x000000ff);
-            gpu3dsDrawRectangle(360, 0, 400, 240, 0, 0x000000ff);
+            impl3dsDrawBackground(40, 360);
 
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
 			gpu3dsAddQuadVertexes(40, 0, 360, 240, tx1, ty1, tx2, ty2, 0);
 			break;
 		case 5:
-            // 5:4 PAL Fit (300x240)
-            gpu3dsSetTextureEnvironmentReplaceColor();
-            gpu3dsDrawRectangle(0, 0, 50, 240, 0, 0x000000ff);
-            gpu3dsDrawRectangle(350, 0, 400, 240, 0, 0x000000ff);
+            impl3dsDrawBackground(50, 350);
 
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
 			gpu3dsAddQuadVertexes(50, 0, 350, 240, tx1, ty1, tx2, ty2, 0);
 			break;
 		case 2:
-            // Full Screen (400x240)
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
 			gpu3dsAddQuadVertexes(0, 0, 400, 240, tx1, ty1, tx2, ty2, 0);
 			break;
 		case 3:
-            // Cropped 4:3 NTSC (320x240)
-            gpu3dsSetTextureEnvironmentReplaceColor();
-            gpu3dsDrawRectangle(0, 0, 40, 240, 0, 0x000000ff);
-            gpu3dsDrawRectangle(360, 0, 400, 240, 0, 0x000000ff);
+            impl3dsDrawBackground(40, 360);
 
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
 			gpu3dsAddQuadVertexes(40, 0, 360, 240, tx1 + 8, ty1 + 8, tx2 - 8, ty2 - 8, 0);
 			break;
 		case 6:
-            // Cropped 4:3 PAL (320x240)
-            gpu3dsSetTextureEnvironmentReplaceColor();
-            gpu3dsDrawRectangle(0, 0, 50, 240, 0, 0x000000ff);
-            gpu3dsDrawRectangle(350, 0, 400, 240, 0, 0x000000ff);
+            impl3dsDrawBackground(50, 350);
 
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
 			gpu3dsAddQuadVertexes(50, 0, 350, 240, tx1 + 8, ty1 + 8, tx2 - 8, ty2 - 8, 0);
 			break;
 		case 4:
-            // Cropped Fullscreen (400x240)
             gpu3dsSetTextureEnvironmentReplaceTexture0();
             gpu3dsBindTextureMainScreen(video3dsGetPreviousScreenTexture(), GPU_TEXUNIT0);
 			gpu3dsAddQuadVertexes(0, 0, 400, 240, tx1 + 8, ty1 + 8, tx2 - 8, ty2 - 8, 0);
 			break;
 	}
-    
+
     gpu3dsDrawVertexes();
 	t3dsEndTiming(14);
 
@@ -961,14 +977,6 @@ void impl3dsRenderDrawTextureToFrameBuffer()
 	t3dsEndTiming(15);
 }
 
-
-//---------------------------------------------------------
-// Executes one frame and draw to the screen.
-//
-// Note: TRUE will be passed in the firstFrame if this
-// frame is to be run just after the emulator has booted
-// up or returned from the menu.
-//---------------------------------------------------------
 void impl3dsEmulationRunOneFrame(bool firstFrame, bool skipDrawingFrame)
 {
 	t3dsStartTiming(1, "RunOneFrame");
@@ -986,7 +994,7 @@ void impl3dsEmulationRunOneFrame(bool firstFrame, bool skipDrawingFrame)
         // Let's try to keep the digital sample queue filled with some data
         emulator.waitBehavior = WAIT_FULL;
         if (dacQueueGetLength(&dacQueue) <= soundSamplesPerGeneration * 2)
-            emulator.waitBehavior = WAIT_NONE;
+            emulator.waitBehavior = EMU_WAIT_NONE;
 
 		impl3dsEmulationPollInput();
 
@@ -998,7 +1006,9 @@ void impl3dsEmulationRunOneFrame(bool firstFrame, bool skipDrawingFrame)
 	t3dsEndTiming(10);
     
 	if (!skipDrawingFrame)
+    {
         video3dsCopySoftwareBufferToTexture();
+    }
 
 	if (!skipDrawingPreviousFrame)
 		impl3dsRenderDrawTextureToFrameBuffer();	
@@ -1121,6 +1131,11 @@ bool impl3dsOnMenuSelectedChanged(int ID, int value)
     if (ID == 18000)
     {
         ui3dsSetFont(value);
+        return false;
+    }
+    if (ID == 18001)
+    {
+        theme3dsSet(value);
         return false;
     }
     if (ID == 21000)
@@ -1254,7 +1269,7 @@ bool impl3dsReadWriteSettingsGlobal(bool writeMode)
 
     config3dsReadWriteInt32("ScreenStretch=%d\n", &settings3DS.ScreenStretch, 0, 7);
     config3dsReadWriteInt32("HideUnnecessaryBottomScrText=%d\n", &settings3DS.HideUnnecessaryBottomScrText, 0, 1);
-    config3dsReadWriteInt32("Font=%d\n", &settings3DS.Font, 0, 2);
+    config3dsReadWriteInt32("Font=%d\n", &settings3DS.Font, 0, 4);
     config3dsReadWriteInt32("UseGlobalButtonMappings=%d\n", &settings3DS.UseGlobalButtonMappings, 0, 1);
     config3dsReadWriteInt32("UseGlobalTurbo=%d\n", &settings3DS.UseGlobalTurbo, 0, 1);
     config3dsReadWriteInt32("UseGlobalVolume=%d\n", &settings3DS.UseGlobalVolume, 0, 1);
@@ -1282,6 +1297,8 @@ bool impl3dsReadWriteSettingsGlobal(bool writeMode)
     config3dsReadWriteInt32("ButtonMappingDisableFramelimitHold_0=%d\n", &settings3DS.GlobalButtonHotkeyDisableFramelimit);
     config3dsReadWriteInt32("ButtonMappingOpenEmulatorMenu_0=%d\n", &settings3DS.GlobalButtonHotkeyOpenMenu);
     config3dsReadWriteInt32("LowPassFilter=%d\n", &settings3DS.OtherOptions[SETTINGS_LOWPASSFILTER]);
+    // Nouvelles options : en fin de fichier pour rester compatible avec les anciens .cfg.
+    config3dsReadWriteInt32("Theme=%d\n", &settings3DS.Theme, 0, 4);
 
     // New options come here.
 
@@ -1338,6 +1355,7 @@ bool impl3dsApplyAllSettings(bool updateGameSettings)
     // Update the screen font
     //
     ui3dsSetFont(settings3DS.Font);
+    theme3dsSet(settings3DS.Theme);
 
     if (updateGameSettings)
     {
@@ -1449,6 +1467,7 @@ bool impl3dsCopyMenuToOrFromSettings(bool copyMenuToSettings)
 
     bool settingsUpdated = false;
     UPDATE_SETTINGS(settings3DS.Font, -1, 18000);
+    UPDATE_SETTINGS(settings3DS.Theme, -1, 18001);
     UPDATE_SETTINGS(settings3DS.ScreenStretch, -1, 11000);
     UPDATE_SETTINGS(settings3DS.HideUnnecessaryBottomScrText, -1, 15001);
     UPDATE_SETTINGS(settings3DS.MaxFrameSkips, -1, 10000);

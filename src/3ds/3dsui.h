@@ -93,6 +93,12 @@ void ui3dsCopyFromFrameBuffer(uint16 *destBuffer);
 void ui3dsBlitToFrameBuffer(uint16 *srcBuffer, float alpha = 1.0f);
 
 
+int ui3dsGetStringWidth(char *s, int startPos = 0, int endPos = 0xffff);
+
+// Copie src dans dst en l'abrégeant avec "..." si le texte dépasse maxWidth pixels
+// (keepEnd = true : on garde la fin du texte, utile pour un chemin de dossier).
+void ui3dsFitString(char *dst, int dstSize, const char *src, int maxWidth, bool keepEnd = false);
+
 #define HALIGN_LEFT     -1
 #define HALIGN_CENTER   0
 #define HALIGN_RIGHT    1

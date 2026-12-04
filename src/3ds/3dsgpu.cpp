@@ -1147,7 +1147,7 @@ bool gpu3dsInitialize()
 
 	gfxSet3D(true);
 
-    u8 val = 0;
+    u8 val = false;
     APT_CheckNew3DS(&val);
     isNew3DS = (val != 0);
 
