@@ -20,7 +20,13 @@ typedef struct
 
     int     CropPixels;
 
-    int     Font = 0;                       // 0 - Tempesta, 1 - Ronda, 2 - Arial
+    int     Font = 0;
+
+    // Thème de couleurs du menu (0 = classique).
+    int     Theme = 0;
+
+    // Fond derrière l'image de jeu : 0 = noir, 1 = flou, 2 = flou assombri.
+    int     BackgroundMode = 0;                       // 0 - Tempesta, 1 - Ronda, 2 - Arial
 
     int     HideUnnecessaryBottomScrText = 0;
                                             // Feature: add new option to disable unnecessary bottom screen text.

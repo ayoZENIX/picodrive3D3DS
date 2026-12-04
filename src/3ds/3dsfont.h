@@ -12,4 +12,9 @@ extern uint8 fontRondaBitmap[];
 extern uint8 fontArialWidth[];
 extern uint8 fontArialBitmap[];
 
+extern uint8 fontRobotoWidth[];
+extern uint8 fontRobotoBitmap[];
+extern uint8 fontRobotoCondensedWidth[];
+extern uint8 fontRobotoCondensedBitmap[];
+
 #endif

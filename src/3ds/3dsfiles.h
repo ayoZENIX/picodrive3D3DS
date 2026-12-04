@@ -1,3 +1,5 @@
+#include <string>
+#include <vector>
 
 #ifndef _3DSFILES_H
 #define _3DSFILES_H
@@ -46,5 +48,9 @@ void file3dsGoToChildDirectory(char *childDir);
 //
 //----------------------------------------------------------------------
 std::vector<std::string> file3dsGetFiles(char *extensions, int maxFiles);
+
+// Vérifie que le dossier courant existe encore ; sinon remonte au premier
+// dossier existant (ou revient au dossier de lancement).
+void file3dsValidateCurrentDir(void);
 
 #endif

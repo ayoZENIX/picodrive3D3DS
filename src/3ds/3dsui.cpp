@@ -40,8 +40,10 @@ typedef struct
 
 SAlpha alphas;
 
-uint8 *fontWidthArray[] = { fontTempestaWidth, fontRondaWidth, fontArialWidth };
-uint8 *fontBitmapArray[] = { fontTempestaBitmap, fontRondaBitmap, fontArialBitmap };
+#define FONT_COUNT 5
+
+uint8 *fontWidthArray[] = { fontTempestaWidth, fontRondaWidth, fontArialWidth, fontRobotoWidth, fontRobotoCondensedWidth };
+uint8 *fontBitmapArray[] = { fontTempestaBitmap, fontRondaBitmap, fontArialBitmap, fontRobotoBitmap, fontRobotoCondensedBitmap };
 
 uint8 *fontBitmap;
 uint8 *fontWidth;
@@ -66,7 +68,7 @@ void ui3dsInitialize()
 
     // Initialize fonts
     //
-    for (int f = 0; f < 3; f++)
+    for (int f = 0; f < FONT_COUNT; f++)
     {
         fontBitmap = fontBitmapArray[f];
         fontWidth = fontWidthArray[f];
@@ -106,7 +108,7 @@ void ui3dsInitialize()
 //---------------------------------------------------------------
 void ui3dsSetFont(int fontIndex)
 {
-    if (fontIndex >= 0 && fontIndex < 3)
+    if (fontIndex >= 0 && fontIndex < FONT_COUNT)
     {
         fontBitmap = fontBitmapArray[fontIndex];
         fontWidth = fontWidthArray[fontIndex];
@@ -288,7 +290,7 @@ void ui3dsDrawChar(uint16 *frameBuffer, int x, int y, int color565, uint8 c)
 //---------------------------------------------------------------
 // Computes width of the string
 //---------------------------------------------------------------
-int ui3dsGetStringWidth(char *s, int startPos = 0, int endPos = 0xffff)
+int ui3dsGetStringWidth(char *s, int startPos, int endPos)
 {
     int totalWidth = 0;
     for (int i = startPos; i <= endPos; i++)
@@ -569,3 +571,66 @@ void ui3dsBlitToFrameBuffer(uint16 *srcBuffer, float alpha)
         }
 }
 
+
+void ui3dsFitString(char *dst, int dstSize, const char *src, int maxWidth, bool keepEnd)
+{
+    if (dstSize <= 0)
+        return;
+    if (src == NULL)
+    {
+        dst[0] = 0;
+        return;
+    }
+
+    int len = strlen(src);
+    int total = 0;
+    for (int i = 0; i < len; i++)
+        total += fontWidth[(uint8)src[i]];
+
+    if (total <= maxWidth)
+    {
+        strncpy(dst, src, dstSize - 1);
+        dst[dstSize - 1] = 0;
+        return;
+    }
+
+    int avail = maxWidth - 3 * fontWidth[(uint8)'.'];
+    if (avail < 0)
+        avail = 0;
+
+    if (!keepEnd)
+    {
+        int w = 0, i = 0;
+        while (i < len && i < dstSize - 4)
+        {
+            int cw = fontWidth[(uint8)src[i]];
+            if (w + cw > avail)
+                break;
+            w += cw;
+            i++;
+        }
+        memcpy(dst, src, i);
+        strcpy(&dst[i], "...");
+    }
+    else
+    {
+        int w = 0, i = len;
+        while (i > 0)
+        {
+            int cw = fontWidth[(uint8)src[i - 1]];
+            if (w + cw > avail)
+                break;
+            w += cw;
+            i--;
+        }
+        int n = len - i;
+        if (n > dstSize - 4)
+        {
+            i = len - (dstSize - 4);
+            n = dstSize - 4;
+        }
+        strcpy(dst, "...");
+        memcpy(&dst[3], &src[i], n);
+        dst[3 + n] = 0;
+    }
+}

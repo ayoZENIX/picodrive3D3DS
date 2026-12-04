@@ -1,3 +1,7 @@
+#include <string>
+#include <vector>
+#include <algorithm>
+#include <cctype>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -284,4 +288,29 @@ std::vector<std::string> file3dsGetFiles(char *extensions, int maxFiles)
     std::sort(files.begin(), files.end());
 
     return files;
+}
+
+void file3dsValidateCurrentDir(void)
+{
+    while (currentDir[0] != 0)
+    {
+        DIR *d = opendir(currentDir);
+        if (d)
+        {
+            closedir(d);
+            return;
+        }
+
+        int len = strlen(currentDir);
+        if (len <= 1)
+            break;
+
+        int i = len - 2;
+        while (i >= 0 && currentDir[i] != '/' && currentDir[i] != ':')
+            i--;
+        if (i < 0)
+            break;
+        currentDir[i + 1] = 0;
+    }
+    file3dsInitialize();
 }

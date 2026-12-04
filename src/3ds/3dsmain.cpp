@@ -139,6 +139,9 @@ bool emulatorLoadRom()
     emulator.emulatorState = EMUSTATE_EMULATE;
 
     cheat3dsLoadCheatTextFile(file3dsReplaceFilenameExtension(romFileNameFullPath, ".chx"));
+
+    // Mémorise le dossier des ROM et la dernière ROM pour le prochain démarrage.
+    emulatorSettingsSave(true, false, false);
     menu3dsHideDialog();
 
     // Fix: Game-specific settings that never get saved.
@@ -640,9 +643,11 @@ void menuPause()
 
     // Save settings and cheats
     //
-    if (!settingsSaved && impl3dsCopyMenuToOrFromSettings(true))
+    if (!settingsSaved)
     {
-        emulatorSettingsSave(true, true, true);
+        bool menuChanged = impl3dsCopyMenuToOrFromSettings(true);
+        // Réglages globaux (dont le dossier des ROM) : toujours ; ceux du jeu : si modifiés.
+        emulatorSettingsSave(true, menuChanged, menuChanged);
     }
     impl3dsApplyAllSettings();
 
@@ -741,8 +746,7 @@ void emulatorInitialize()
     emulatorSettingsLoad(true, false, true);
 
     // Do this one more time.
-    if (file3dsGetCurrentDir()[0] == 0)
-        file3dsInitialize();
+    file3dsValidateCurrentDir();
 }
 
 
@@ -975,7 +979,7 @@ void emulatorLoop()
                 float timeDiffInMilliseconds = (float)skew * 1000000 / TICKS_PER_SEC;
                 if (emulator.waitBehavior == WAIT_HALF)
                     timeDiffInMilliseconds /= 2;
-                else if (emulator.waitBehavior == WAIT_NONE)
+                else if (emulator.waitBehavior == EMU_WAIT_NONE)
                     timeDiffInMilliseconds = 1;
                 emulator.waitBehavior = WAIT_FULL;
 
@@ -1038,6 +1042,8 @@ int main()
     }
 
 quit:
+    emulatorSettingsSave(true, false, false);
+
     if (emulator.emulatorState > 0 && settings3DS.AutoSavestate)
         impl3dsLoadState(0);
 
